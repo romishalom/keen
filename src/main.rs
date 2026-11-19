@@ -51,11 +51,18 @@ fn exe_name(stem: &str) -> String {
 }
 
 fn stem_of(p: &str) -> String {
-    Path::new(p).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "output".to_string())
+    Path::new(p)
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_else(|| "output".to_string())
 }
 
 fn ext_of(p: &str) -> String {
-    Path::new(p).extension().and_then(|e| e.to_str()).unwrap_or("").to_string()
+    Path::new(p)
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_string()
 }
 
 /// Removes a directory when dropped (temporary build directories).
@@ -81,7 +88,10 @@ struct Proj {
 
 /// For commands that work on a project: find keen.toml and move into its directory.
 fn prepare(cli: &mut Cli) -> Result<Option<Proj>, String> {
-    if !matches!(cli.cmd, Cmd::Build | Cmd::Run | Cmd::Test | Cmd::Check | Cmd::Fmt | Cmd::Clean) {
+    if !matches!(
+        cli.cmd,
+        Cmd::Build | Cmd::Run | Cmd::Test | Cmd::Check | Cmd::Fmt | Cmd::Clean
+    ) {
         return Ok(None);
     }
     if cli.inputs.iter().any(|i| ext_of(i) == "kn") {
@@ -90,8 +100,11 @@ fn prepare(cli: &mut Cli) -> Result<Option<Proj>, String> {
     if cli.cmd == Cmd::Fmt && !cli.inputs.is_empty() {
         return Ok(None);
     }
-    let cwd = std::env::current_dir().map_err(|e| format!("cannot determine the current directory: {}", e))?;
-    let Some(root) = manifest::find_root(&cwd) else { return Ok(None) };
+    let cwd = std::env::current_dir()
+        .map_err(|e| format!("cannot determine the current directory: {}", e))?;
+    let Some(root) = manifest::find_root(&cwd) else {
+        return Ok(None);
+    };
     let m = manifest::load(&root)?;
     let abs = |s: &str| cwd.join(s).display().to_string();
     if cli.cmd != Cmd::Test {
@@ -111,7 +124,8 @@ fn prepare(cli: &mut Cli) -> Result<Option<Proj>, String> {
     if let Some(o) = cli.out_dir.as_mut() {
         *o = abs(o);
     }
-    std::env::set_current_dir(&root).map_err(|e| format!("cannot enter `{}`: {}", root.display(), e))?;
+    std::env::set_current_dir(&root)
+        .map_err(|e| format!("cannot enter `{}`: {}", root.display(), e))?;
     Ok(Some(Proj { root, m }))
 }
 
@@ -147,7 +161,10 @@ fn make_plan(cli: &Cli, proj: &Option<Proj>, kind: Kind) -> Result<Plan, String>
         }
     }
     if kn.len() > 1 {
-        return Err("only one .kn entry file can be given; other keen files are found through `mod name;`".into());
+        return Err(
+            "only one .kn entry file can be given; other keen files are found through `mod name;`"
+                .into(),
+        );
     }
     let (entry, name, project_mode) = match (kn.first(), proj) {
         (Some(f), _) => (PathBuf::from(f), stem_of(f), false),
@@ -161,11 +178,14 @@ fn make_plan(cli: &Cli, proj: &Option<Proj>, kind: Kind) -> Result<Plan, String>
     let pm = proj.as_ref().filter(|_| project_mode).map(|p| &p.m);
 
     // directories
-    let temp_dir = || std::env::temp_dir().join(format!("keen-{}-{}-{}", stem, profile, std::process::id()));
+    let temp_dir =
+        || std::env::temp_dir().join(format!("keen-{}-{}-{}", stem, profile, std::process::id()));
     let mut guard = None;
     let persistent = |kind: Kind| -> Option<PathBuf> {
         match (project_mode, kind) {
-            (true, Kind::Build | Kind::Run) => Some(PathBuf::from(format!("target/keen/{}", profile))),
+            (true, Kind::Build | Kind::Run) => {
+                Some(PathBuf::from(format!("target/keen/{}", profile)))
+            }
             (true, Kind::Test) => Some(PathBuf::from(format!("target/keen/{}-test", profile))),
             (false, Kind::Build) => Some(PathBuf::from(format!(".keen/{}", stem))),
             _ => None,
@@ -176,13 +196,22 @@ fn make_plan(cli: &Cli, proj: &Option<Proj>, kind: Kind) -> Result<Plan, String>
         (None, Some(d)) => d,
         (None, None) => {
             let d = temp_dir();
-            guard = Some(Cleanup { dir: d.clone(), remove: !cli.keep });
+            guard = Some(Cleanup {
+                dir: d.clone(),
+                remove: !cli.keep,
+            });
             d
         }
     };
     let incremental = persistent(kind).is_some() || cli.out_dir.is_some();
 
-    let proj_exe = |suffix: &str| PathBuf::from(format!("target/{}/{}", profile, exe_name(&format!("{}{}", name, suffix))));
+    let proj_exe = |suffix: &str| {
+        PathBuf::from(format!(
+            "target/{}/{}",
+            profile,
+            exe_name(&format!("{}{}", name, suffix))
+        ))
+    };
     let exe = match kind {
         Kind::Build => match &cli.output {
             Some(o) => PathBuf::from(o),
@@ -208,7 +237,8 @@ fn make_plan(cli: &Cli, proj: &Option<Proj>, kind: Kind) -> Result<Plan, String>
     if kind != Kind::Check {
         if let Some(parent) = exe.parent() {
             if !parent.as_os_str().is_empty() {
-                std::fs::create_dir_all(parent).map_err(|e| format!("cannot create `{}`: {}", parent.display(), e))?;
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("cannot create `{}`: {}", parent.display(), e))?;
             }
         }
     }
@@ -222,7 +252,9 @@ fn make_plan(cli: &Cli, proj: &Option<Proj>, kind: Kind) -> Result<Plan, String>
     topts.test = kind == Kind::Test;
     topts.split = false;
 
-    let mut sources: Vec<PathBuf> = pm.map(|m| m.sources.iter().map(PathBuf::from).collect()).unwrap_or_default();
+    let mut sources: Vec<PathBuf> = pm
+        .map(|m| m.sources.iter().map(PathBuf::from).collect())
+        .unwrap_or_default();
     sources.extend(extra);
     let mut cflags = pm.map(|m| m.cflags.clone()).unwrap_or_default();
     cflags.extend(cli.cflags.iter().cloned());
@@ -240,7 +272,16 @@ fn make_plan(cli: &Cli, proj: &Option<Proj>, kind: Kind) -> Result<Plan, String>
         verbose: cli.verbose,
         incremental,
     };
-    Ok(Plan { entry, out_dir, exe, topts, cco, profile, filters, _guard: guard })
+    Ok(Plan {
+        entry,
+        out_dir,
+        exe,
+        topts,
+        cco,
+        profile,
+        filters,
+        _guard: guard,
+    })
 }
 
 // ---------------------------------------------------------------------- commands
@@ -250,13 +291,27 @@ fn cmd_build(cli: &Cli, proj: &Option<Proj>) -> i32 {
         Ok(p) => p,
         Err(e) => return usage_err(&e),
     };
-    match driver::build(&plan.entry, &plan.topts, &plan.cco, &plan.out_dir, &plan.exe) {
+    match driver::build(
+        &plan.entry,
+        &plan.topts,
+        &plan.cco,
+        &plan.out_dir,
+        &plan.exe,
+    ) {
         Ok(b) if b.up_to_date => {
             note(cli, &format!("{} is up to date", plan.exe.display()));
             0
         }
         Ok(b) => {
-            note(cli, &format!("built {} ({}, {})", plan.exe.display(), b.cc.kind_name(), plan.profile));
+            note(
+                cli,
+                &format!(
+                    "built {} ({}, {})",
+                    plan.exe.display(),
+                    b.cc.kind_name(),
+                    plan.profile
+                ),
+            );
             0
         }
         Err(e) => err(&e),
@@ -276,13 +331,26 @@ fn cmd_run(cli: &Cli, proj: &Option<Proj>) -> i32 {
         Err(e) => return usage_err(&e),
     };
     if let Err(e) = std::fs::create_dir_all(&plan.out_dir) {
-        return err(&format!("cannot create `{}`: {}", plan.out_dir.display(), e));
+        return err(&format!(
+            "cannot create `{}`: {}",
+            plan.out_dir.display(),
+            e
+        ));
     }
-    if let Err(e) = driver::build(&plan.entry, &plan.topts, &plan.cco, &plan.out_dir, &plan.exe) {
+    if let Err(e) = driver::build(
+        &plan.entry,
+        &plan.topts,
+        &plan.cco,
+        &plan.out_dir,
+        &plan.exe,
+    ) {
         return err(&e);
     }
     if cli.keep && !cli.quiet {
-        note(cli, &format!("kept build directory {}", plan.out_dir.display()));
+        note(
+            cli,
+            &format!("kept build directory {}", plan.out_dir.display()),
+        );
     }
     run_exe(cli, &plan, &cli.prog_args)
 }
@@ -293,9 +361,19 @@ fn cmd_test(cli: &Cli, proj: &Option<Proj>) -> i32 {
         Err(e) => return usage_err(&e),
     };
     if let Err(e) = std::fs::create_dir_all(&plan.out_dir) {
-        return err(&format!("cannot create `{}`: {}", plan.out_dir.display(), e));
+        return err(&format!(
+            "cannot create `{}`: {}",
+            plan.out_dir.display(),
+            e
+        ));
     }
-    if let Err(e) = driver::build(&plan.entry, &plan.topts, &plan.cco, &plan.out_dir, &plan.exe) {
+    if let Err(e) = driver::build(
+        &plan.entry,
+        &plan.topts,
+        &plan.cco,
+        &plan.out_dir,
+        &plan.exe,
+    ) {
         return err(&e);
     }
     let mut args = plan.filters.clone();
@@ -310,7 +388,14 @@ fn cmd_check(cli: &Cli, proj: &Option<Proj>) -> i32 {
     };
     match driver::check(&plan.entry, &plan.topts, &plan.cco, &plan.out_dir) {
         Ok(cc) => {
-            note(cli, &format!("{} ok (checked with {})", plan.entry.display(), cc.kind_name()));
+            note(
+                cli,
+                &format!(
+                    "{} ok (checked with {})",
+                    plan.entry.display(),
+                    cc.kind_name()
+                ),
+            );
             0
         }
         Err(e) => err(&e),
@@ -336,7 +421,11 @@ fn cmd_emit(cli: &Cli) -> i32 {
     };
     let to_stdout = out_path.as_os_str() == "-";
     opts.file = input.clone();
-    opts.stem = if to_stdout { stem_of(input) } else { stem_of(&out_path.to_string_lossy()) };
+    opts.stem = if to_stdout {
+        stem_of(input)
+    } else {
+        stem_of(&out_path.to_string_lossy())
+    };
     let out = match keen::transpile(&src, &opts) {
         Ok(o) => o,
         Err(d) => {
@@ -369,11 +458,16 @@ fn collect_kn(path: &Path, out: &mut Vec<PathBuf>) {
         out.push(path.to_path_buf());
         return;
     }
-    let Ok(rd) = std::fs::read_dir(path) else { return };
+    let Ok(rd) = std::fs::read_dir(path) else {
+        return;
+    };
     let mut entries: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
     entries.sort();
     for p in entries {
-        let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let name = p
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
         if p.is_dir() {
             if name.starts_with('.') || name == "target" || name == "node_modules" {
                 continue;
@@ -404,7 +498,10 @@ fn cmd_fmt(cli: &Cli, proj: &Option<Proj>) -> i32 {
     }
     let mut files: Vec<PathBuf> = Vec::new();
     if cli.inputs.is_empty() {
-        let base = proj.as_ref().map(|p| p.root.clone()).unwrap_or_else(|| PathBuf::from("."));
+        let base = proj
+            .as_ref()
+            .map(|p| p.root.clone())
+            .unwrap_or_else(|| PathBuf::from("."));
         collect_kn(&base, &mut files);
     } else {
         for i in &cli.inputs {
@@ -461,7 +558,11 @@ fn cmd_fmt(cli: &Cli, proj: &Option<Proj>) -> i32 {
     }
     if cli.fmt_check {
         if changed > 0 {
-            eprintln!("keen: {} file{} would be reformatted", changed, if changed == 1 { "" } else { "s" });
+            eprintln!(
+                "keen: {} file{} would be reformatted",
+                changed,
+                if changed == 1 { "" } else { "s" }
+            );
         }
         return if changed > 0 || failed > 0 { 1 } else { 0 };
     }
@@ -473,14 +574,18 @@ fn cmd_fmt(cli: &Cli, proj: &Option<Proj>) -> i32 {
 }
 
 fn valid_name(n: &str) -> bool {
-    n.chars().next().map_or(false, |c| c.is_ascii_alphabetic() || c == '_')
-        && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    n.chars()
+        .next()
+        .map_or(false, |c| c.is_ascii_alphabetic() || c == '_')
+        && n.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
 fn scaffold(dir: &Path, name: &str, cli: &Cli) -> Result<(), String> {
     let w = |p: PathBuf, text: String| -> Result<(), String> {
         if let Some(parent) = p.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| format!("cannot create `{}`: {}", parent.display(), e))?;
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("cannot create `{}`: {}", parent.display(), e))?;
         }
         std::fs::write(&p, text).map_err(|e| format!("cannot write `{}`: {}", p.display(), e))
     };
@@ -490,7 +595,10 @@ fn scaffold(dir: &Path, name: &str, cli: &Cli) -> Result<(), String> {
     }
     let gi = dir.join(".gitignore");
     let existing = std::fs::read_to_string(&gi).unwrap_or_default();
-    if !existing.lines().any(|l| l.trim() == "target/" || l.trim() == "target") {
+    if !existing
+        .lines()
+        .any(|l| l.trim() == "target/" || l.trim() == "target")
+    {
         let mut t = existing;
         if !t.is_empty() && !t.ends_with('\n') {
             t.push('\n');
@@ -499,7 +607,7 @@ fn scaffold(dir: &Path, name: &str, cli: &Cli) -> Result<(), String> {
         w(gi, t)?;
     }
     if !dir.join("README.md").exists() {
-        w(dir.join("README.md"), format!("# {}\n\nBuilt with [keen](https://github.com/).\n\n    keen run      # build and run\n    keen test     # run #[test] functions\n    keen fmt      # format the sources\n", name))?;
+        w(dir.join("README.md"), format!("# {}\n\nBuilt with [keen](https://github.com/romishalom/keen).\n\n    keen run      # build and run\n    keen test     # run #[test] functions\n    keen fmt      # format the sources\n", name))?;
     }
     note(cli, &format!("created binary project `{}`", name));
     Ok(())
@@ -515,7 +623,10 @@ fn cmd_new(cli: &Cli) -> i32 {
     }
     let dir = PathBuf::from(name);
     if dir.exists() {
-        return err(&format!("destination `{}` already exists (use `keen init` inside it)", dir.display()));
+        return err(&format!(
+            "destination `{}` already exists (use `keen init` inside it)",
+            dir.display()
+        ));
     }
     match scaffold(&dir, &base, cli) {
         Ok(()) => {
@@ -541,7 +652,10 @@ fn cmd_init(cli: &Cli) -> i32 {
             .unwrap_or_else(|| "app".to_string()),
     };
     if !valid_name(&name) {
-        return usage_err(&format!("`{}` is not a valid project name; pass one: `keen init <name>`", name));
+        return usage_err(&format!(
+            "`{}` is not a valid project name; pass one: `keen init <name>`",
+            name
+        ));
     }
     match scaffold(&dir, &name, cli) {
         Ok(()) => 0,
@@ -606,9 +720,27 @@ fn cmd_doctor(cli: &Cli) -> i32 {
         "gnu11",
         "int main(void) { __auto_type x = 1; switch (x) { case 1 ... 2: break; } return 0; }\n",
     );
-    let c23 = driver::probe_std(&cc, "gnu2x", "int main(void) { auto x = 1; return x - 1; }\n");
-    println!("  --std=c11 (gnu11): {}", if c11 { "ok" } else { "NOT supported (needs __auto_type and case ranges)" });
-    println!("  --std=c23 (gnu2x): {}", if c23 { "ok" } else { "not supported by this compiler version" });
+    let c23 = driver::probe_std(
+        &cc,
+        "gnu2x",
+        "int main(void) { auto x = 1; return x - 1; }\n",
+    );
+    println!(
+        "  --std=c11 (gnu11): {}",
+        if c11 {
+            "ok"
+        } else {
+            "NOT supported (needs __auto_type and case ranges)"
+        }
+    );
+    println!(
+        "  --std=c23 (gnu2x): {}",
+        if c23 {
+            "ok"
+        } else {
+            "not supported by this compiler version"
+        }
+    );
     let others: Vec<&str> = ["gcc", "clang", "cc"]
         .into_iter()
         .filter(|c| *c != cc.program && driver::find_cc(Some(c)).is_ok())
@@ -635,7 +767,11 @@ fn cmd_explain(cli: &Cli) -> i32 {
                 0
             }
             None => {
-                eprintln!("keen: no explanation for `{}`; known codes:\n{}", code, explain::list());
+                eprintln!(
+                    "keen: no explanation for `{}`; known codes:\n{}",
+                    code,
+                    explain::list()
+                );
                 1
             }
         },
@@ -649,7 +785,10 @@ fn cmd_completions(cli: &Cli) -> i32 {
                 print!("{}", s);
                 0
             }
-            None => usage_err(&format!("unknown shell `{}` (expected bash, zsh or fish)", sh)),
+            None => usage_err(&format!(
+                "unknown shell `{}` (expected bash, zsh or fish)",
+                sh
+            )),
         },
         None => usage_err("`keen completions` needs a shell: bash, zsh or fish"),
     }
@@ -664,16 +803,24 @@ fn signature(dir: &Path) -> u64 {
         if depth > 12 {
             return;
         }
-        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
         let mut entries: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
         entries.sort();
         for p in entries {
-            let name = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+            let name = p
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
             if p.is_dir() {
                 if !(name.starts_with('.') || name == "target") {
                     walk(&p, h, depth + 1);
                 }
-            } else if matches!(p.extension().and_then(|e| e.to_str()), Some("kn" | "c" | "h" | "toml")) {
+            } else if matches!(
+                p.extension().and_then(|e| e.to_str()),
+                Some("kn" | "c" | "h" | "toml")
+            ) {
                 if let Ok(md) = p.metadata() {
                     p.hash(h);
                     md.len().hash(h);
@@ -689,14 +836,23 @@ fn signature(dir: &Path) -> u64 {
 
 fn watch(cli: &Cli, proj: &Option<Proj>) -> i32 {
     let dir = match (proj, cli.inputs.iter().find(|i| ext_of(i) == "kn")) {
-        (_, Some(f)) => Path::new(f).parent().map(|p| p.to_path_buf()).filter(|p| !p.as_os_str().is_empty()).unwrap_or_else(|| PathBuf::from(".")),
+        (_, Some(f)) => Path::new(f)
+            .parent()
+            .map(|p| p.to_path_buf())
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| PathBuf::from(".")),
         (Some(p), None) => p.root.clone(),
         (None, None) => PathBuf::from("."),
     };
     loop {
         let before = signature(&dir);
         let code = dispatch(cli, proj);
-        eprintln!("{} exit code {}; watching {} for changes (Ctrl-C to stop)", paint("keen:", "1;36"), code, dir.display());
+        eprintln!(
+            "{} exit code {}; watching {} for changes (Ctrl-C to stop)",
+            paint("keen:", "1;36"),
+            code,
+            dir.display()
+        );
         while signature(&dir) == before {
             std::thread::sleep(std::time::Duration::from_millis(300));
         }
@@ -751,7 +907,12 @@ fn main() {
         Ok(p) => p,
         Err(e) => exit(err(&e)),
     };
-    if cli.watch && matches!(cli.cmd, Cmd::Build | Cmd::Run | Cmd::Test | Cmd::Check | Cmd::Fmt) {
+    if cli.watch
+        && matches!(
+            cli.cmd,
+            Cmd::Build | Cmd::Run | Cmd::Test | Cmd::Check | Cmd::Fmt
+        )
+    {
         exit(watch(&cli, &proj));
     }
     exit(dispatch(&cli, &proj));
