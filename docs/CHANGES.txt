@@ -1,0 +1,5 @@
+Adjust the spec and the codebase to follow the following: 
+1. Remove "the one rule". Make syntactic changes and sugar that was not possible before such as changing the "->" syntax to a regular access syntax. 
+2. Make defualt value for struct fields use the '=' sign instead of a colon. E.g. `struct Point { x: i32 = 0, y: i32 = 1 }`.
+3. Pointer type should be const by defualt, letting the user ommit the const keyword. E.g. `*Point` instead of `* const Point`. Adding an explicit const should remain available. 
+4. Change the "c_type" types to remove the redundent c_ prefix. E.g. char should be called `char` rather than `c_char`
