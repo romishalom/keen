@@ -571,10 +571,9 @@ impl Parser {
                 let restrict = self.eat_kw("restrict");
                 let mutable = if self.eat_kw("mut") {
                     true
-                } else if self.eat_kw("const") {
-                    false
                 } else {
-                    return self.error("E0101", "expected `mut` or `const` after `*` in a type");
+                    self.eat_kw("const");
+                    false
                 };
                 let inner = Box::new(self.ty()?);
                 Ok(Type::Ptr { mutable, restrict, inner })

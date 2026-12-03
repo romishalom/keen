@@ -193,6 +193,7 @@ mod util;                // file module: refers to util.kn, emits #include "util
 | `isize` `usize` | `ptrdiff_t`, `size_t` | `<stddef.h>` |
 | `f32` `f64` | `float`, `double` | |
 | `bool` | `bool` | `<stdbool.h>` |
+| `char` | `uint32_t` | Type alias for u32; holds a UTF-32 character
 | `c_char` | `char` | Type of string-literal elements |
 | `c_schar` `c_uchar` | `signed char`, `unsigned char` | |
 | `c_short` `c_ushort` | `short`, `unsigned short` | |
@@ -201,8 +202,6 @@ mod util;                // file module: refers to util.kn, emits #include "util
 | `c_longlong` `c_ulonglong` | `long long`, `unsigned long long` | |
 | `c_float` `c_double` `c_longdouble` | `float`, `double`, `long double` | |
 | `void` | `void` | Only valid directly under a pointer: `*mut void` |
-
-There is no `char` type; use `u8` for bytes and `c_char` for C strings.
 
 ### 4.2 Named types
 
@@ -243,7 +242,7 @@ let mut ap: va_list;                        // va_list comes from <stdarg.h>
 ```
 fn(i32, i32) -> i32          →  int32_t (*)(int32_t, int32_t)
 fn()                         →  void (*)(void)
-fn(*const c_char, ...) -> i32 → int32_t (*)(const char*, ...)
+fn(*c_char, ...) -> i32      →  int32_t (*)(const char*, ...)
 fn(i32) -> !                 →  _Noreturn void (*)(int32_t)   // see 5.1
 *mut fn(i32) -> i32          →  int32_t (**)(int32_t)
 [fn(i32) -> i32; 8]          →  int32_t (*[8])(int32_t)
@@ -294,8 +293,8 @@ All items accept leading attributes (§8) and an optional `pub` (D-6).
 
 ```rust
 fn add(a: i32, b: i32) -> i32 { a + b }
-pub fn log(fmt: *const c_char, ...) -> i32 { /* variadic */ }
-fn fatal(msg: *const c_char) -> ! { puts(msg); exit(1); }
+pub fn log(fmt: *char, ...) -> i32 { /* variadic */ }
+fn fatal(msg: *char) -> ! { puts(msg); exit(1); }
 fn hello() { puts("hi"); }                   // no `->` means void
 pub fn main(argc: i32, argv: *mut *mut c_char) -> i32 { return 0; }
 ```
@@ -335,7 +334,7 @@ const MAX: usize = 64;                 // static const size_t MAX = 64;
 pub const PI: f64 = 3.14159;           // pub: in header as   static const double PI = 3.14159;
 static mut counter: i32 = 0;           // static int32_t counter = 0;
 pub static mut errors: i32 = 0;        // int32_t errors = 0;   (+ extern decl in header)
-static greeting: *const c_char = "hi";   // static const char* const greeting = "hi";
+static greeting: *char = "hi";          // static const char* const greeting = "hi";
 ```
 
 - `static` without `mut` emits `const`.

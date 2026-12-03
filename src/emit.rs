@@ -134,6 +134,7 @@ fn prim_c(name: &str) -> Option<&'static str> {
         "f64" => "double",
         "bool" => "bool",
         "void" => "void",
+        "char" => "uint32_t",
         "c_char" => "char",
         "c_schar" => "signed char",
         "c_uchar" => "unsigned char",
