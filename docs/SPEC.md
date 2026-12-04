@@ -216,6 +216,7 @@ let mut ap: va_list;                        // va_list comes from <stdarg.h>
 
 ```
 *mut T                 →  T*
+*T                     →  const T* 
 *const T               →  const T*
 *mut *const T          →  const T**
 *restrict mut T        →  T* restrict
@@ -223,7 +224,7 @@ let mut ap: va_list;                        // va_list comes from <stdarg.h>
 *mut void              →  void*
 ```
 
-`mut`/`const` after `*` describes the **pointee**, matching Rust. (Constness of the pointer variable itself is controlled by `let` vs `let mut`.)
+The default pointer `*T` is constant; `mut`/`const` after `*` describes the **pointee**, matching Rust. (Constness of the pointer variable itself is controlled by `let` vs `let mut`.)
 
 ### 4.4 Array types
 
@@ -402,7 +403,7 @@ type NodePtr = *mut Node;
 ```rust
 impl Point {
     const ORIGIN_X: f32 = 0.0;
-    fn len(p: *const Point) -> f32 { sqrtf(p->x * p->x + p->y * p->y) }
+    fn len(p: *Point) -> f32 { sqrtf(p->x * p->x + p->y * p->y) }
     pub fn new(x: f32, y: f32) -> Point { Point { x: x, y: y } }
 }
 ```
@@ -419,8 +420,8 @@ Declare functions or variables defined elsewhere (when a header is not used):
 
 ```rust
 extern {
-    fn puts(s: *const c_char) -> i32;
-    fn printf(fmt: *const c_char, ...) -> i32;
+    fn puts(s: *c_char) -> i32;
+    fn printf(fmt: *c_char, ...) -> i32;
     static mut errno: i32;
 }
 ```
@@ -753,10 +754,10 @@ Unknown attribute names are an error (E0501); use `#[attr(...)]` for anything un
 
 ```rust
 #[cfg(DEBUG)]
-fn trace(msg: *const c_char) { puts(msg); }
+fn trace(msg: *c_char) { puts(msg); }
 
 #[cfg(not(DEBUG))]
-fn trace(msg: *const c_char) {}
+fn trace(msg: *c_char) {}
 ```
 
 Emitted as `#ifdef NAME … #endif` and `#ifndef NAME … #endif` around the item or statement. For richer conditions, use `c!` (8.3). Identifier names are passed through unmangled.
