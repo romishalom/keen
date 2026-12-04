@@ -897,9 +897,9 @@ use <string.h>;
 c!("#define MAX_NAME 32");
 
 #[cfg(DEBUG)]
-fn trace(msg: *const c_char) { fprintf(stderr, "trace: %s\n", msg); }
+fn trace(msg: *c_char) { fprintf(stderr, "trace: %s\n", msg); }
 #[cfg(not(DEBUG))]
-fn trace(msg: *const c_char) {}
+fn trace(msg: *c_char) {}
 
 enum Kind: u8 { Leaf, Branch }
 
@@ -913,7 +913,7 @@ struct Node {
 type Visit = fn(*mut Node) -> bool;
 
 impl Node {
-    pub fn new(kind: Kind, name: *const c_char) -> *mut Node {
+    pub fn new(kind: Kind, name: *c_char) -> *mut Node {
         let n = calloc(1, sizeof(Node)) as *mut Node;
         n->kind = kind;
         strncpy(n->name, name, MAX_NAME - 1);
@@ -1114,7 +1114,7 @@ static_assert = "static_assert" "(" expr [ "," STRING ] ")" ";" ;
 raw_c       = "c" "!" "(" STRING ")" ";" ;
 
 (* ---------- Types ---------- *)
-type        = "*" [ "restrict" ] ( "mut" | "const" ) type
+type        = "*" [ "restrict" ] [ "mut" | "const" ] type
             | "[" type ";" ( expr | "_" ) "]"
             | "fn" "(" [ type_list ] ")" [ "->" ( type | "!" ) ]
             | ( "volatile" | "atomic" ) type
